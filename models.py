@@ -18,7 +18,6 @@ class CompanySettings(db.Model):
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
-
 class User(UserMixin, db.Model):
     __tablename__ = 'users'
     id = db.Column(db.Integer, primary_key=True)
@@ -42,7 +41,6 @@ class User(UserMixin, db.Model):
     @property
     def is_management(self):
         return self.role in ('head_manager', 'manager')
-
 
 
 class Department(db.Model):
@@ -100,7 +98,7 @@ class Leave(db.Model):
     __tablename__ = 'leaves'
     id = db.Column(db.Integer, primary_key=True)
     employee_id = db.Column(db.Integer, db.ForeignKey('employees.id'), nullable=False)
-    leave_type = db.Column(db.Enum('Sick', 'Casual', 'Earned', 'Unpaid', 'Other'), nullable=False)
+    leave_type = db.Column(db.Enum('Sick', 'Casual', 'Personal', 'Earned', 'Unpaid', 'Other'), nullable=False)
     start_date = db.Column(db.Date, nullable=False)
     end_date = db.Column(db.Date, nullable=False)
     days = db.Column(db.Integer, nullable=False)
