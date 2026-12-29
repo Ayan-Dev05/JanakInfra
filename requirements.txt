@@ -1,6 +1,7 @@
 altgraph @ file:///AppleInternal/Library/BuildRoots/4~CQH2ugAdEkxx3ZkrZolIWlkoB3pJrxMjVv7CK8s/Library/Caches/com.apple.xbs/TemporaryDirectory.1I3Zwu/Sources/python3/altgraph-0.17.2-py2.py3-none-any.whl
 blinker==1.9.0
 certifi==2026.11.20
+chardet==5.2.0
 charset-normalizer==3.5.3
 click==8.1.8
 dotenv==0.9.9
@@ -20,7 +21,7 @@ pillow==11.3.0
 PyMySQL==1.2.4
 python-dotenv==1.2.1
 qrcode==8.2
-reportlab==5.1.0
+reportlab==4.0.9
 requests==2.32.5
 six @ file:///AppleInternal/Library/BuildRoots/4~CQH2ugAdEkxx3ZkrZolIWlkoB3pJrxMjVv7CK8s/Library/Caches/com.apple.xbs/TemporaryDirectory.1I3Zwu/Sources/python3/six-1.15.0-py2.py3-none-any.whl
 SQLAlchemy==2.0.59

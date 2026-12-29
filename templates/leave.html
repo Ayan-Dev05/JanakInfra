@@ -4,7 +4,12 @@
 
 {% block content %}
 <div class="card-modern p-3 p-md-4 mb-4">
-  <h6 class="fw-bold mb-3">Apply for Leave</h6>
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="fw-bold mb-0">Apply for Leave</h6>
+    {% if emp %}
+    <span class="badge bg-info text-dark">Leave Balance: {{ emp.leave_balance }} day(s)</span>
+    {% endif %}
+  </div>
   <form method="POST" action="{{ url_for('leave') }}" class="row g-2 g-md-3">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="col-12 col-sm-6 col-md-3">
@@ -12,8 +17,10 @@
       <select name="leave_type" class="form-select" required>
         <option value="Casual">Casual</option>
         <option value="Sick">Sick</option>
+        <option value="Personal">Personal</option>
         <option value="Earned">Earned</option>
         <option value="Unpaid">Unpaid</option>
+        <option value="Other">Other</option>
       </select>
     </div>
     <div class="col-6 col-sm-6 col-md-3">

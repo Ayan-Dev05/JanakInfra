@@ -1,9 +1,30 @@
 {% extends 'base.html' %}
-{% block page_title %}Reports & Exports{% endblock %}
+
 {% block content %}
-<div class="row g-3">
-  <div class="col-md-4"><div class="card-modern p-4 text-center"><h5>Employees Report</h5><a href="{{ url_for('export_csv', report_type='employees') }}" class="btn btn-primary mt-2"><i class="fa fa-download"></i> Export CSV</a></div></div>
-  <div class="col-md-4"><div class="card-modern p-4 text-center"><h5>Attendance Report</h5><a href="{{ url_for('export_csv', report_type='attendance') }}" class="btn btn-primary mt-2"><i class="fa fa-download"></i> Export CSV</a></div></div>
-  <div class="col-md-4"><div class="card-modern p-4 text-center"><h5>Payroll Report</h5><a href="{{ url_for('export_csv', report_type='payroll') }}" class="btn btn-primary mt-2"><i class="fa fa-download"></i> Export CSV</a></div></div>
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card-modern p-4 text-center">
+      <h5>Employees Report</h5>
+      <a href="{{ url_for('export_report_csv', report_type='employees') }}" class="btn btn-primary mt-2">
+        <i class="fa fa-download"></i> Export CSV
+      </a>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card-modern p-4 text-center">
+      <h5>Attendance Report</h5>
+      <a href="{{ url_for('export_report_csv', report_type='attendance') }}" class="btn btn-primary mt-2">
+        <i class="fa fa-download"></i> Export CSV
+      </a>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card-modern p-4 text-center">
+      <h5>Payroll Report</h5>
+      <a href="{{ url_for('export_report_csv', report_type='payroll') }}" class="btn btn-primary mt-2">
+        <i class="fa fa-download"></i> Export CSV
+      </a>
+    </div>
+  </div>
 </div>
 {% endblock %}

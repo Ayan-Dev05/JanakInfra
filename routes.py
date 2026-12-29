@@ -18,8 +18,10 @@ try:
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfgen import canvas
     REPORTLAB_AVAILABLE = True
-except ImportError:
+    REPORTLAB_IMPORT_ERROR = None
+except ImportError as exc:
     REPORTLAB_AVAILABLE = False
+    REPORTLAB_IMPORT_ERROR = str(exc)
 
 from models import (
     db, User, Employee, Department, Attendance, Leave,
@@ -650,7 +652,10 @@ def register_routes(flask_app, mail):
             abort(403)
 
         if not REPORTLAB_AVAILABLE:
-            flash('PDF export library (reportlab) is not installed in this environment.', 'warning')
+            msg = 'PDF export library (reportlab) is not installed in this environment.'
+            if REPORTLAB_IMPORT_ERROR:
+                msg += f' ({REPORTLAB_IMPORT_ERROR})'
+            flash(msg, 'warning')
             return redirect(url_for('payroll'))
 
         buf = io.BytesIO()
@@ -760,148 +765,145 @@ def register_routes(flask_app, mail):
             employees=Employee.query.order_by(Employee.full_name.asc()).all(),
         )
 
-    # ── Notice Board ─────────────────────────────────────────────
+    # ── Notices ──────────────────────────────────────────────────
     @flask_app.route('/notices', methods=['GET', 'POST'])
     @login_required
     def notices():
+        emp = current_user.employee
         if request.method == 'POST' and current_user.is_management:
             title = request.form.get('title', '').strip()
             content = request.form.get('content', '').strip()
             is_important = bool(request.form.get('is_important'))
-            if title and content:
-                n = Notice(
-                    title=title,
-                    content=content,
-                    created_by=current_user.id,
-                    is_important=is_important,
+            n = Notice(
+                 title=title,
+                 content=content,
+                 created_by=current_user.id,
+                 is_important=is_important,
                 )
-                db.session.add(n)
-                db.session.commit()
-                log_activity(f'Published notice: {title}')
-                flash('Notice published.', 'success')
+            db.session.add(n)
+            db.session.commit()
+            log_activity(f'Published notice: {title}')
+            flash('Notice published.', 'success')
             return redirect(url_for('notices'))
 
-        emp = current_user.employee
+        all_notices = Notice.query.order_by(Notice.created_at.desc()).all()
         accepted_ids = (
-            {na.notice_id for na in NoticeAcceptance.query.filter_by(employee_id=emp.id).all()}
-            if emp else set()
+            {
+                a.notice_id
+                for a in NoticeAcceptance.query.filter_by(employee_id=emp.id).all()
+            }
+            if emp
+            else set()
         )
-        return render_template(
-            'notices.html',
-            notices=Notice.query.order_by(Notice.created_at.desc()).all(),
-            accepted_ids=accepted_ids,
-        )
+        return render_template('notices.html', notices=all_notices, accepted_ids=accepted_ids)
 
     @flask_app.route('/notices/accept/<int:notice_id>', methods=['POST'])
     @login_required
     def accept_notice(notice_id):
         emp = current_user.employee
-        if emp:
-            existing = NoticeAcceptance.query.filter_by(notice_id=notice_id, employee_id=emp.id).first()
-            if not existing:
-                db.session.add(NoticeAcceptance(notice_id=notice_id, employee_id=emp.id))
-                db.session.commit()
-                flash('Notice acknowledged.', 'success')
+        n = db.session.get(Notice, notice_id)
+        if n and emp and not NoticeAcceptance.query.filter_by(notice_id=n.id, employee_id=emp.id).first():
+            db.session.add(NoticeAcceptance(notice_id=n.id, employee_id=emp.id))
+            db.session.commit()
+            flash('Notice acknowledged.', 'success')
         return redirect(url_for('notices'))
 
-    # ── Reports & CSV Exports ────────────────────────────────────
+    # ── Reports & CSV Export ─────────────────────────────────────
     @flask_app.route('/reports')
     @login_required
     @management_required
     def reports():
-        return render_template('reports.html')
+        return render_template(
+            'reports.html',
+            employees=Employee.query.order_by(Employee.full_name.asc()).all(),
+            attendance_records=Attendance.query.order_by(Attendance.date.desc()).limit(50).all(),
+            payroll_records=Payroll.query.order_by(Payroll.year.desc(), Payroll.month.desc()).limit(50).all(),
+        )
 
     @flask_app.route('/reports/export/<string:report_type>')
     @login_required
     @management_required
-    def export_csv(report_type):
+    def export_report_csv(report_type):
         output = io.StringIO()
         writer = csv.writer(output)
 
         if report_type == 'employees':
-            writer.writerow(['Code', 'Name', 'Department', 'Designation', 'Status', 'Basic Salary'])
-            for e in Employee.query.all():
-                writer.writerow([
-                    e.employee_code,
-                    e.full_name,
-                    e.department.name if e.department else '',
-                    e.designation or '',
-                    e.status,
-                    e.basic_salary,
-                ])
+            writer.writerow(['Code', 'Full Name', 'Designation', 'Phone', 'Basic Salary', 'Leave Balance', 'Status'])
+            for e in Employee.query.order_by(Employee.id.asc()).all():
+                writer.writerow([e.employee_code, e.full_name, e.designation, e.phone, e.basic_salary, e.leave_balance, e.status])
         elif report_type == 'attendance':
             writer.writerow(['Date', 'Employee', 'Check In', 'Check Out', 'Status'])
             for a in Attendance.query.order_by(Attendance.date.desc()).all():
                 writer.writerow([
                     a.date,
-                    a.employee.full_name if a.employee else '',
+                    a.employee.full_name if a.employee else a.employee_id,
                     a.check_in or '',
                     a.check_out or '',
                     a.status,
                 ])
         elif report_type == 'payroll':
-            writer.writerow(['Employee', 'Month', 'Year', 'Basic', 'Allowances', 'Bonuses', 'Deductions', 'Net', 'Status'])
-            for p in Payroll.query.all():
+            writer.writerow(['Employee', 'Month', 'Year', 'Basic', 'Allowances', 'Bonuses', 'Deductions', 'Net Salary', 'Status'])
+            for p_rec in Payroll.query.order_by(Payroll.year.desc(), Payroll.month.desc()).all():
                 writer.writerow([
-                    p.employee.full_name if p.employee else '',
-                    p.month,
-                    p.year,
-                    p.basic_salary,
-                    p.allowances,
-                    p.bonuses,
-                    p.deductions,
-                    p.net_salary,
-                    p.payment_status,
+                    p_rec.employee.full_name if p_rec.employee else p_rec.employee_id,
+                    p_rec.month,
+                    p_rec.year,
+                    p_rec.basic_salary,
+                    p_rec.allowances,
+                    p_rec.bonuses,
+                    p_rec.deductions,
+                    p_rec.net_salary,
+                    p_rec.payment_status,
                 ])
         else:
             abort(404)
 
-        output.seek(0)
         return Response(
             output.getvalue(),
             mimetype='text/csv',
-            headers={'Content-Disposition': f'attachment; filename=janakinfra_{report_type}.csv'},
+            headers={'Content-Disposition': f'attachment; filename={report_type}_report.csv'},
         )
 
-    # ── Profile & Company Settings ───────────────────────────────
+    # ── Company Settings & Profile ───────────────────────────────
+    @flask_app.route('/settings', methods=['GET', 'POST'])
+    @login_required
+    @management_required
+    def settings():
+        comp = CompanySettings.query.first()
+        if not comp:
+            comp = CompanySettings(company_name='JANAKINFRA')
+            db.session.add(comp)
+            db.session.commit()
+
+        if request.method == 'POST':
+            comp.company_name = request.form.get('company_name', comp.company_name).strip() or comp.company_name
+            comp.company_email = request.form.get('company_email', '').strip()
+            comp.company_phone = request.form.get('company_phone', '').strip()
+            comp.address = request.form.get('address', '').strip()
+            try:
+                comp.default_leave_balance = int(request.form.get('default_leave_balance') or comp.default_leave_balance)
+            except ValueError:
+                pass
+            db.session.commit()
+            log_activity('Updated company settings.')
+            flash('Company settings updated.', 'success')
+            return redirect(url_for('settings'))
+
+        return render_template('settings.html', settings=comp)
+
     @flask_app.route('/profile', methods=['GET', 'POST'])
     @login_required
     def profile():
         emp = current_user.employee
         if request.method == 'POST' and emp:
             emp.full_name = request.form.get('full_name', emp.full_name).strip() or emp.full_name
-            emp.phone = request.form.get('phone', emp.phone or '').strip()
-            emp.address = request.form.get('address', emp.address or '').strip()
-
+            emp.phone = request.form.get('phone', emp.phone).strip()
+            emp.address = request.form.get('address', emp.address).strip()
             uploaded = save_profile_photo(request.files.get('profile_photo'), flask_app)
             if uploaded:
                 emp.profile_photo = uploaded
-
             db.session.commit()
-            log_activity(f'Updated profile for {emp.full_name}')
             flash('Profile updated.', 'success')
             return redirect(url_for('profile'))
 
         return render_template('profile.html', emp=emp)
-
-    @flask_app.route('/settings', methods=['GET', 'POST'])
-    @login_required
-    @management_required
-    def settings():
-        cs = CompanySettings.query.first()
-        if not cs:
-            cs = CompanySettings(company_name='JANAKINFRA')
-            db.session.add(cs)
-            db.session.commit()
-
-        if request.method == 'POST':
-            cs.company_name = request.form.get('company_name', cs.company_name).strip() or 'JANAKINFRA'
-            cs.company_email = request.form.get('company_email', cs.company_email or '').strip()
-            cs.company_phone = request.form.get('company_phone', cs.company_phone or '').strip()
-            cs.address = request.form.get('address', cs.address or '').strip()
-            db.session.commit()
-            log_activity('Updated company settings.')
-            flash('Company settings updated.', 'success')
-            return redirect(url_for('settings'))
-
-        return render_template('settings.html', settings=cs)

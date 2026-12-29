@@ -167,6 +167,8 @@ class NoticeAcceptance(db.Model):
     employee_id = db.Column(db.Integer, db.ForeignKey('employees.id'), nullable=False)
     accepted_at = db.Column(db.DateTime, default=datetime.utcnow)
 
+    employee = db.relationship('Employee', backref='notice_acceptances')
+
 
 class PasswordReset(db.Model):
     __tablename__ = 'password_resets'
