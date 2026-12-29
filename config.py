@@ -1,23 +1,38 @@
 import os
 from datetime import timedelta
+import certifi
 from dotenv import load_dotenv
 
 load_dotenv()
 
+
 class Config:
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'janakinfra-dev-secret-change-in-prod')
-    
-    # MySQL Connection URI
-    DB_USER = os.environ.get('DB_USER', 'root')
-    DB_PASSWORD = os.environ.get('DB_PASSWORD', '')
-    DB_HOST = os.environ.get('DB_HOST', 'localhost')
-    DB_PORT = os.environ.get('DB_PORT', '3306')
+    SECRET_KEY = os.environ.get('SECRET_KEY', '8f4b2e9c7a1d6f3e0b8a5c2d9e7f4a1b6c3d8e0f2a5b7c9d1e3f6a8b0c2d4e6f')
+
+    # TiDB Cloud / MySQL Connection Settings
+    DB_USER = os.environ.get('DB_USER', '4KXZU4Bpb3zUkvX.root')
+    DB_PASSWORD = os.environ.get('DB_PASSWORD', 'oHBxspJQkIb8lSIc')
+    DB_HOST = os.environ.get('DB_HOST', 'gateway01.ap-northeast-1.prod.aws.tidbcloud.com')
+    DB_PORT = os.environ.get('DB_PORT', '4000')
     DB_NAME = os.environ.get('DB_NAME', 'janakinfra_company')
-    
+
     SQLALCHEMY_DATABASE_URI = (
-        f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+        f"mysql+pymysql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}?charset=utf8mb4"
     )
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+
+    # Connection pooling & SSL/TLS for TiDB Cloud
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_pre_ping": True,
+        "pool_recycle": 280,
+        "pool_size": 5,
+        "max_overflow": 10,
+        "connect_args": {
+            "ssl": {
+                "ca": certifi.where(),
+            }
+        },
+    }
 
     # Session & Cookie Security
     PERMANENT_SESSION_LIFETIME = timedelta(days=7)
